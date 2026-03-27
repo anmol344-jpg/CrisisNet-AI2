@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<title>CrisisNet AI</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+
+<link rel="stylesheet" href="style.css">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css">
+
+</head>
+
+<body>
+
+<h2>CrisisNet AI - Crisis Intelligence Map</h2>
+
+<div id="map"></div>
+
+<button type="button" onclick="analyzeRisk()">Analyze Crisis Risk</button>
+
+<div id="result"></div>
+
+<button type="button" onclick="findShelters()">Find Safe Shelters</button>
+
+<button type="button" onclick="findEvacuationRoute()">Find Evacuation Route</button>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+<script src="script.js"></script>
+
+</body>
+
+</html>

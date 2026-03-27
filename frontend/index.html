@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrisisNet AI - Emergency Response Platform</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚨</text></svg>">
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIINfDkyM8LhUjVZLesL4psfiy0qL4Qf9Y="
+      crossorigin
+    >
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div id="loadingScreen" class="loading-screen">
+      <div class="loading-content">
+        <div class="loading-spinner"></div>
+        <h2>Loading CrisisNet AI...</h2>
+        <p>Initializing emergency response systems</p>
+      </div>
+    </div>
+
+    <header>
+      <div class="header-content">
+        <div class="logo">
+          <span class="logo-icon">🚨</span>
+          <h1>CrisisNet AI</h1>
+        </div>
+        <p>AI-powered disaster awareness, shelter lookup, SOS alerts, and emergency messaging.</p>
+        <div class="header-links">
+          <button id="darkModeBtn" type="button" title="Toggle Dark Mode">🌙</button>
+          <button id="panicModeBtn" type="button" title="Panic Mode">⚠️</button>
+          <button id="demoBtn" type="button" title="Load Demo Data">🎯 Demo</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+    <main>
+      <div class="layout-responsive">
+        <aside class="dashboard-panel panel">
+          <div class="dashboard-title">
+            <h2>Command Center</h2>
+            <small id="lastUpdate" class="muted">Updated: just now</small>
+          </div>
+          <div class="dashboard-widgets" id="dashboardWidgets">
+            <article class="widget risk-widget">
+              <header>Current Threat</header>
+              <p id="widgetRisk">N/A</p>
+            </article>
+            <article class="widget available-widget">
+              <header>Shelters Nearby</header>
+              <p id="widgetShelters">0</p>
+            </article>
+            <article class="widget connectivity-widget">
+              <header>Network</header>
+              <p id="widgetStatus">Offline</p>
+            </article>
+            <article class="widget severity-widget">
+              <header>Severity Gauge</header>
+              <div class="ring-wrapper">
+                <div id="severityRing" class="severity-ring" data-value="0">0%</div>
+              </div>
+            </article>
+            <article class="widget clock-widget">
+              <header>UTC Clock</header>
+              <p id="widgetClock">--:-- --</p>
+            </article>
+          </div>
+        </aside>
+        <div>
+          <section class="panel controls">
+            <div class="status-line" id="appStatus" role="status" aria-live="polite">System ready. Click any button to begin.</div>
+            <div class="control-group">
+              <label for="conflictProximity">Conflict proximity (km):</label>
+              <input id="conflictProximity" type="number" min="0" value="15" step="1">
+            </div>
+            <div class="control-group">
+              <label for="civilianDensity">Civilian density (people/km²):</label>
+              <input id="civilianDensity" type="number" min="0" value="1200" step="10">
+            </div>
+            <div class="control-group">
+              <label for="infraDamage">Infrastructure damage (0-1):</label>
+              <input id="infraDamage" type="number" min="0" max="1" value="0.3" step="0.05">
+            </div>
+            <div class="control-group">
+              <label for="shelterCount">Nearby shelters:</label>
+              <input id="shelterCount" type="number" min="0" value="3" step="1">
+            </div>
+            <button id="analyzeRiskBtn" type="button">Analyze Crisis Risk</button>
+            <button id="findSheltersBtn" type="button">Find Safe Shelters</button>
+            <button id="findRouteBtn" type="button">Find Evacuation Route</button>
+            <button id="sosBtn" class="danger" type="button">Send SOS Alert</button>
+          </section>
+
+          <section class="panel controls">
+            <div class="control-group admin-control">
+              <button id="adminModeBtn" type="button">Enable Admin Mode</button>
+              <small id="adminModeLabel">Admin mode: OFF</small>
+            </div>
+          </section>
+
+          <section class="panel shortcuts-panel">
+            <h2>Emergency Shortcuts</h2>
+            <div class="shortcut-grid">
+              <button id="shortcutEvac" class="success" type="button">Evacuation Protocol</button>
+              <button id="shortcutNotify" type="button">Broadcast Alert</button>
+              <button id="shortcutLockdown" class="danger" type="button">Activate Lockdown</button>
+            </div>
+          </section>
+
+          <section class="panel status-grid" aria-label="Crisis status indicators">
+            <article>
+              <h2>Risk Status</h2>
+              <pre id="riskResult">No risk analysis yet.</pre>
+            </article>
+            <article>
+              <h2>Weather</h2>
+              <pre id="weatherResult">Loading weather...</pre>
+            </article>
+          </section>
+        </div>
+
+        <section id="map"></section>
+      </div>
+
+      <section class="panel chat-wrap">
+        <article>
+          <h2>Regional Chat</h2>
+          <div id="regionalChat" class="chat-log"></div>
+          <input id="regionalInput" type="text" placeholder="Message nearby users">
+          <button data-chat="regional" type="button">Send</button>
+        </article>
+        <article>
+          <h2>Global Chat</h2>
+          <div id="globalChat" class="chat-log"></div>
+          <input id="globalInput" type="text" placeholder="Message global network">
+          <button data-chat="global" type="button">Send</button>
+        </article>
+      </section>
+
+      <section class="panel assistant">
+        <h2>AI Emergency Assistant</h2>
+        <input id="assistantInput" type="text" placeholder="Ask for emergency guidance...">
+        <button id="assistantAskBtn" type="button">Ask AI</button>
+        <pre id="assistantResult">Awaiting your question.</pre>
+      </section>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>

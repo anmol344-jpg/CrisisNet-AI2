@@ -1,0 +1,17 @@
+{
+  "name": "crisisnet-ai",
+  "version": "1.0.0",
+  "description": "Hackathon-ready crisis management map with AI and realtime communication",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}

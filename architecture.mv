@@ -1,0 +1,216 @@
+# CrisisNet AI Architecture Overview (`architecture.mv`)
+
+This document summarizes the 9 files added/updated in the previous scaffold PR and explains each function present in those files.
+
+## 1) `README.md`
+- Purpose: Project-level guide for the hackathon scaffold.
+- Key content:
+  - High-level feature list (map, AI risk, shelters/routes, weather, chat, SOS, incident reporting, assistant).
+  - Proposed project structure (`frontend/`, `backend/`, `package.json`, `README.md`).
+  - Run instructions (`npm install`, `npm start`).
+  - API snapshot of expected endpoints.
+  - Note that external providers (Gemini/OpenWeather) are currently mocked.
+- Functions: None (documentation file).
+
+## 2) `package.json`
+- Purpose: Node package manifest and scripts.
+- Key content:
+  - Entry point: `backend/server.js`.
+  - Scripts:
+    - `start`: run the server with Node.
+    - `dev`: run with nodemon for iterative development.
+  - Dependencies: `express`, `socket.io`.
+  - Dev dependency: `nodemon`.
+- Functions: None (configuration file).
+
+## 3) `frontend/index.html`
+- Purpose: Main client UI skeleton.
+- Key content:
+  - Loads Leaflet and Leaflet Routing Machine CSS/JS.
+  - Loads local `style.css` and `script.js`.
+  - Layout blocks:
+    - Header with app title/description.
+    - Control buttons (Analyze Risk, Find Shelters, Find Route, SOS).
+    - Status panels (Risk + Weather).
+    - Map container (`#map`).
+    - Regional/global chat sections.
+    - AI assistant input/result section.
+  - Includes Socket.IO client script path (`/socket.io/socket.io.js`).
+- Functions: None (HTML structure only).
+
+## 4) `frontend/style.css`
+- Purpose: Visual styling for the frontend dashboard.
+- Key content:
+  - Global base style and color theme.
+  - Card/panel styling with shadows/radius.
+  - Responsive grid layout for status/chat panels.
+  - Map sizing and component spacing.
+  - Button variants (`.danger`) and input/chat-log visuals.
+- Functions: None (CSS stylesheet).
+
+## 5) `frontend/script.js`
+- Purpose: Frontend behavior, map interactions, API integration, and realtime event handling.
+
+### Global State / Setup
+- `map`: Leaflet map instance initialized to India-centered view.
+- `socket`: Socket.IO client if available; no-op fallback otherwise.
+- Layer groups: `shelterLayer`, `reportLayer`, `sosLayer`.
+- State vars: `userLocation`, `userMarker`, `selectedShelter`, `routeControl`, `riskZone`.
+
+### Functions
+1. `setText(id, text)`
+   - Sets `textContent` for a DOM element by id.
+   - Used to update risk/weather/assistant panels.
+
+2. `appendChat(kind, message)`
+   - Appends one formatted chat message into either regional or global chat log.
+   - Auto-scrolls to latest message.
+
+3. `fetchJSON(path, body)`
+   - Helper to call backend `POST` APIs with JSON payload.
+   - Throws on non-OK HTTP responses.
+
+4. `fetchWeather()`
+   - Calls `/api/weather` with current location.
+   - Renders condition/rainfall/wind/alert into weather panel.
+
+5. `analyzeRisk()`
+   - Calls `/api/crisis` using current location.
+   - Displays risk/advice and draws/refreshes a risk circle on map.
+
+6. `findShelters()`
+   - Calls `/api/shelters` with current location.
+   - Clears prior shelter markers and renders new ones.
+   - Popup button wires selection to `window.selectShelter(...)`.
+
+7. `window.selectShelter(lat, lon, name)`
+   - Stores shelter selection in `selectedShelter`.
+   - Confirms selection via alert.
+
+8. `findRoute()`
+   - Draws route from user location to selected shelter using Leaflet Routing Machine.
+   - Replaces old route control if it exists.
+
+9. `sendSOS()`
+   - Posts current location to `/api/sos`.
+
+10. `askAssistant()`
+    - Sends assistant prompt to `/api/chat-assistant`.
+    - Renders returned guidance text.
+
+### Event Handlers / Flow
+- Geolocation success callback:
+  - Sets `userLocation`, centers map, places “You are here” marker.
+  - Emits `joinRegional` on socket.
+  - Triggers initial weather fetch.
+- Geolocation error callback:
+  - Displays weather-unavailable message.
+- Map click handler:
+  - Sends crowd incident report to `/api/report`.
+- Button listeners:
+  - Wire controls to `analyzeRisk`, `findShelters`, `findRoute`, `sendSOS`, `askAssistant`.
+- Chat send listeners:
+  - Emit `chatMessage` with `kind` (`regional`/`global`) and text.
+- Socket listeners:
+  - `chatMessage` -> append to UI.
+  - `incidentReported` -> add incident marker.
+  - `sosAlert` -> add SOS marker.
+
+## 6) `backend/server.js`
+- Purpose: Main Node server exposing REST APIs, static frontend hosting, and Socket.IO realtime channels.
+
+### Top-Level Configuration
+- Imports `path`, `express`, `http`, `socket.io`.
+- Imports route modules:
+  - `./routes/crisis`
+  - `./routes/shelters`
+  - `./routes/chat`
+- Creates `app`, `server`, and `io`.
+- Maintains in-memory `incidents` array.
+
+### Route/Handler Functions
+1. Mounted route handlers:
+   - `app.use('/api/crisis', crisisRoutes)`
+   - `app.use('/api/shelters', shelterRoutes)`
+   - `app.use('/api/chat', chatRoutes)`
+
+2. `app.post('/api/chat-assistant', handler)`
+   - Returns mocked AI assistant guidance based on `question`.
+
+3. `app.post('/api/weather', handler)`
+   - Returns mocked weather condition data.
+
+4. `app.post('/api/report', handler)`
+   - Stores incident in memory with timestamp.
+   - Broadcasts `incidentReported` to all sockets.
+
+5. `app.post('/api/sos', handler)`
+   - Creates timestamped SOS alert.
+   - Broadcasts `sosAlert` to all sockets.
+
+### Socket.IO Functions
+6. `io.on('connection', socketHandler)`
+   - Registers per-socket listeners.
+
+7. `socket.on('joinRegional', locationHandler)`
+   - Builds coarse regional room key from lat/lon precision.
+   - Joins socket to regional room and stores room id in `socket.data.region`.
+
+8. `socket.on('chatMessage', messageHandler)`
+   - Builds normalized chat message payload.
+   - If `regional`, emits to that region room.
+   - Otherwise emits as global message.
+
+9. Incident replay loop on new connection
+   - Re-emits all in-memory incidents to newly connected socket.
+
+10. `server.listen(PORT, callback)`
+    - Starts HTTP server and logs startup URL.
+
+## 7) `backend/routes/crisis.js`
+- Purpose: Crisis risk analysis endpoint (mock implementation).
+
+### Functions
+1. `router.post('/', handler)`
+   - Reads `lat` from request body.
+   - Applies simple threshold rule to derive `riskLevel`.
+   - Returns:
+     - `riskLevel`
+     - `advice`
+     - `zoneRadius`
+     - `color`
+
+2. `module.exports = router`
+   - Exposes route module for server mounting.
+
+## 8) `backend/routes/shelters.js`
+- Purpose: Shelter lookup endpoint (mock implementation).
+
+### Functions
+1. `router.post('/', handler)`
+   - Reads `lat/lon` from request body.
+   - Generates nearby demo shelters by offsetting coordinates.
+   - Returns `shelters` array with `name`, `type`, and coordinates.
+
+2. `module.exports = router`
+   - Exposes route module for server mounting.
+
+## 9) `backend/routes/chat.js`
+- Purpose: Chat assistant endpoint fragment (mock implementation).
+
+### Functions
+1. `router.post('/assistant', handler)`
+   - Reads `question` from request body.
+   - Returns canned emergency guidance string that echoes context.
+
+2. `module.exports = router`
+   - Exposes route module for server mounting.
+
+---
+
+## Current Architectural Characteristics
+- **Frontend/Backend separation:** clear boundary for UI and API/realtime server responsibilities.
+- **Mock-first APIs:** enables rapid hackathon demos without third-party keys.
+- **Realtime channel support:** Socket.IO is available for chat/SOS/report propagation.
+- **In-memory state only:** incidents are ephemeral and reset on restart.
+- **Scaffold status:** structure is prepared for later integrations (Gemini, OpenWeather, persistence, auth).
